@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IPTV MOST PRO - Black & White Border Edition</title>
+    
+    <link rel="stylesheet" href="https://cdn.plyr.io/3.7.8/plyr.css" />
+    <script src="https://cdn.plyr.io/3.7.8/plyr.polyfilled.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    
+    <style>
+        :root { 
+            --deep-pink: #ff007a; 
+            --neon-green: #39ff14; 
+            --error-red: #ff3333;
+            --deep-bg: #050505; 
+            --btn-black: #121212;
+            --plyr-color-main: var(--deep-pink);
+        }
+        
+        body { background: var(--deep-bg); color: white; font-family: 'Inter', sans-serif; display: flex; flex-direction: column; align-items: center; padding: 20px; margin: 0; }
+        
+        h1 { color: white; font-size: 1.5rem; font-weight: 800; margin-bottom: 20px; text-transform: uppercase; letter-spacing: 2px; }
+        h1 span { color: var(--deep-pink); }
+
+        .player-container { 
+            width: 100%; max-width: 640px; border-radius: 20px; overflow: hidden; 
+            background: #000; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            margin-bottom: 10px;
+        }
+
+        .status-bar { width: 100%; max-width: 640px; display: flex; justify-content: space-between; align-items: center; padding: 10px 5px; font-size: 13px; font-weight: bold; }
+
+        .category-bar { display: flex; gap: 8px; width: 100%; max-width: 640px; margin: 15px 0; overflow-x: auto; padding-bottom: 8px; }
+        
+        .cat-btn {
+            background: var(--btn-black); 
+            border: 1.5px solid #ffffff;
+            color: #ffffff; 
+            padding: 10px 18px;
+            border-radius: 10px; font-size: 12px; font-weight: 800; cursor: pointer; transition: 0.3s;
+            white-space: nowrap;
+        }
+        .cat-btn.active { border-color: var(--neon-green); color: var(--neon-green); }
+
+        .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; width: 100%; max-width: 640px; }
+        
+        .btn { 
+            background: var(--btn-black) !important;
+            border: 1.5px solid #ffffff !important;
+            color: #ffffff !important; 
+            padding: 22px 5px; border-radius: 15px; font-size: 11px; font-weight: 800; 
+            text-align: center; cursor: pointer; transition: 0.3s; text-transform: uppercase;
+        }
+
+        .btn.active { 
+            background: linear-gradient(135deg, #ff007a 0%, #a600ff 100%) !important; 
+            border: 4px solid #ffffff !important;
+            box-shadow: 0 0 25px rgba(255, 0, 122, 0.7); 
+            transform: scale(1.05);
+        }
+
+        .footer { width: 100%; max-width: 640px; text-align: right; padding: 20px 0; font-weight: bold; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+    <h1>MOST <span>PRO</span></h1>
+
+    <div class="player-container">
+        <video id="deepPlayer" playsinline controls></video>
+    </div>
+
+    <div class="status-bar">
+        <span id="log" style="color: var(--neon-green);">SİSTEM HAZIR</span>
+        <span style="color: #444;">DEEP V.1.0</span>
+    </div>
+
+    <div class="category-bar">
+        <div class="cat-btn active" onclick="filterCat('hepsi', this)">HEPSİ</div>
+        <div class="cat-btn" onclick="filterCat('haber', this)">HABER</div>
+        <div class="cat-btn" onclick="filterCat('ulusal', this)">ULUSAL</div>
+        <div class="cat-btn" onclick="filterCat('spor', this)">SPOR</div>
+        <div class="cat-btn" onclick="filterCat('belgesel', this)">BELGESEL</div>
+        <div class="cat-btn" onclick="filterCat('sinema', this)">SİNEMA</div>
+    </div>
+
+    <div class="grid" id="channel-list"></div>
+
+    <div class="footer">YALCİN</div>
+
+    <script>
+        const video = document.getElementById('deepPlayer');
+        const log = document.getElementById('log');
+        let hls = null;
+        const player = new Plyr(video, { controls: ['play-large', 'play', 'progress', 'current-time', 'mute', 'volume', 'fullscreen'] });
+
+        const kanallar = [
+            { ad: "TRT 1", cat: "ulusal", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivetrt1.m3u8" },
+            { ad: "ATV", cat: "ulusal", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamliveatv.m3u8" },
+            { ad: "TV 8", cat: "ulusal", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivetv8.m3u8" },
+            { ad: "BEIN 1 (BIRAZ)", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivebiraz1.m3u8" },
+            { ad: "BEIN 1 (BS1)", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivebs1.m3u8" },
+            { ad: "BEIN 1", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams3/bein-sports-1.m3u8" },
+            { ad: "BEIN 2", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivebs2.m3u8" },
+            { ad: "BEIN 3", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivebs3.m3u8" },
+            { ad: "BEIN 4", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivebs4.m3u8" },
+            { ad: "BEIN 5", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivebs5.m3u8" },
+            { ad: "BEIN MAX 1", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivebsm1.m3u8" },
+            { ad: "BEIN MAX 2", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivebsm2.m3u8" },
+            { ad: "TABİ SPOR", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivetb.m3u8" },
+            { ad: "TABİ SPOR 1", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivetb1.m3u8" },
+            { ad: "TABİ SPOR 2", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivetb2.m3u8" },
+            { ad: "TABİ SPOR 3", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivetb3.m3u8" },
+            { ad: "TABİ SPOR 4", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivetb4.m3u8" },
+            { ad: "TABİ SPOR 5", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivetb5.m3u8" },
+            { ad: "TABİ SPOR 6", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivetb6.m3u8" },
+            { ad: "TABİ SPOR 7", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivetb7.m3u8" },
+            { ad: "TABİ SPOR 8", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivetb8.m3u8" },
+            { ad: "EXXEN", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamliveexn.m3u8" },
+            { ad: "EXXEN 1", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamliveexn1.m3u8" },
+            { ad: "EXXEN 2", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamliveexn2.m3u8" },
+            { ad: "EXXEN 3", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamliveexn3.m3u8" },
+            { ad: "EXXEN 4", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamliveexn4.m3u8" },
+            { ad: "EXXEN 5", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamliveexn5.m3u8" },
+            { ad: "EXXEN 6", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamliveexn6.m3u8" },
+            { ad: "EXXEN 7", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamliveexn7.m3u8" },
+            { ad: "EXXEN 8", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamliveexn8.m3u8" },
+            { ad: "SSPOR", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivess1.m3u8" },
+            { ad: "SSPOR 2", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivess2.m3u8" },
+            { ad: "SSPOR PLUS", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivessplus1.m3u8" },
+            { ad: "SMART SPORT", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivesm1.m3u8" },
+            { ad: "SMART SPORT 2", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivesm2.m3u8" },
+	    { ad: "TRT SPOR", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivetrts.m3u8" },
+            { ad: "TRT SPOR*", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivetrtsy.m3u8" },
+            { ad: "CBCS", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivecbcs.m3u8" },
+            { ad: "İDMAN", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamliveidm.m3u8" },
+            { ad: "TİVİBU", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivets.m3u8" },
+            { ad: "TİVİBU 1", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivets1.m3u8" },
+            { ad: "TİVİBU 2", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivets2.m3u8" },
+            { ad: "TİVİBU 3", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivets3.m3u8" },
+            { ad: "TİVİBU 4", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivets4.m3u8" },
+            { ad: "EURO SPOR 1", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivees1.m3u8" },
+            { ad: "EURO SPOR 2", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivees2.m3u8" },
+            { ad: "TV8,5", cat: "ulusal", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams2/stream_androstreamlivetv85.m3u8" },
+            { ad: "A SPOR", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams3/a-spor.m3u8" },
+            { ad: "S SPORT", cat: "spor", url: "https://raw.githubusercontent.com/icebug13/turbo-guacamoled/refs/heads/main/streams3/s-sport.m3u8" },
+            { ad: "TRT HABER", cat: "haber", url: "https://tv-trthaber.medya.trt.com.tr/master.m3u8" },
+            { ad: "tV8", cat: "ulusal", url: "https://rkhubpaomb.turknet.ercdn.net/fwjkgpasof/tv8/tv8.m3u8" },
+            { ad: "A HABER", cat: "haber", url: "https://turkuvaz-live.daioncdn.net/ahaber/ahaber.m3u8" },
+            { ad: "KANAL D", cat: "ulusal", url: "http://live.duhnet.tv/S2/HLS_LIVE/kanalddainp/playlist.m3u8" },
+            { ad: "NOW", cat: "ulusal", url: "https://uycyyuuzyh.turknet.ercdn.net/nphindgytw/nowtv/nowtv_720p.m3u8" }
+        ];
+
+        function setStatus(msg, isError = false) {
+            log.style.color = isError ? "var(--error-red)" : "var(--neon-green)";
+            log.innerText = msg;
+        }
+
+        function filterCat(cat, el) {
+            document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+            el.classList.add('active');
+            const list = document.getElementById('channel-list');
+            list.innerHTML = "";
+            const filtered = cat === 'hepsi' ? kanallar : kanallar.filter(c => c.cat === cat);
+            filtered.forEach(ch => {
+                const b = document.createElement('div');
+                b.className = 'btn';
+                b.innerText = ch.ad;
+                b.onclick = () => playCh(ch.url, b, ch.ad);
+                list.appendChild(b);
+            });
+        }
+
+        function playCh(url, el, name) {
+            document.querySelectorAll('.btn').forEach(x => x.classList.remove('active'));
+            el.classList.add('active');
+
+            if (!url || !url.endsWith('.m3u8')) {
+                setStatus("GEÇERSİZ YAYIN URL'Sİ: " + name, true);
+                return;
+            }
+
+            setStatus("YÜKLENİYOR: " + name);
+
+            if (hls) {
+                hls.destroy();
+                hls = null;
+            }
+
+            if (Hls.isSupported()) {
+                hls = new Hls();
+                hls.loadSource(url);
+                hls.attachMedia(video);
+                hls.on(Hls.Events.MANIFEST_PARSED, () => {
+                    setStatus("CANLI: " + name);
+                    video.play().catch(() => setStatus("OYNATMAK İÇİN TIKLAYIN: " + name));
+                });
+                hls.on(Hls.Events.ERROR, (event, data) => {
+                    if (data.fatal) {
+                        setStatus("YAYIN HATASI: " + name, true);
+                    }
+                });
+            } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                video.src = url;
+                video.addEventListener('loadedmetadata', () => {
+                    setStatus("CANLI: " + name);
+                    video.play().catch(() => {});
+                }, { once: true });
+            } else {
+                setStatus("HLS DESTEKLENMİYOR", true);
+            }
+        }
+
+        window.onload = () => filterCat('hepsi', document.querySelector('.cat-btn'));
+    </script>
+</body>
+</html>
