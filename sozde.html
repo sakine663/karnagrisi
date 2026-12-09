@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kanal Listesi Oynatıcı</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #000;
+      color: #fff;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .sidebar {
+      width: 290px;
+      background: #1e1e1e;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid #333;
+      transition: all 0.2s ease;
+    }
+    body.menu-hidden .sidebar {
+      width: 0;
+      padding: 0;
+      border-right: none;
+      overflow: hidden;
+    }
+    .controls {
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .controls select,
+    .controls input {
+      width: 100%;
+      padding: 8px 10px;
+      background: #2b2b2b;
+      color: #fff;
+      border: 1px solid #444;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .channel-list {
+      flex: 1;
+      overflow-y: auto;
+    }
+    .channel-btn {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 9px 10px;
+      margin-bottom: 6px;
+      background: #2b2b2b;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .channel-btn:hover,
+    .channel-btn.active {
+      background: #0066cc;
+    }
+    .channel-group {
+      display: block;
+      font-size: 10px;
+      color: #aaa;
+      margin-top: 2px;
+    }
+    .channel-btn.active .channel-group {
+      color: #e0e0e0;
+    }
+    .player-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: #000;
+      min-width: 0;
+    }
+    .top-bar {
+      background: #181818;
+      padding: 8px 14px;
+      font-size: 13px;
+      border-bottom: 1px solid #333;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .top-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    #currentChannelTitle {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .top-actions {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .action-btn {
+      background: #333;
+      color: #fff;
+      text-decoration: none;
+      padding: 5px 10px;
+      border-radius: 4px;
+      font-size: 12px;
+      border: none;
+      cursor: pointer;
+    }
+    .action-btn:hover {
+      background: #444;
+    }
+    iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      flex: 1;
+    }
+  </style>
+</head>
+<body>
+  <div class="sidebar">
+    <div class="controls">
+      <select id="groupFilter">
+        <option value="ALL">Tüm Kategoriler</option>
+      </select>
+      <input type="text" id="searchInput" placeholder="Kanal ara..." />
+    </div>
+    <div class="channel-list" id="channelList"></div>
+  </div>
+
+  <div class="player-area">
+    <div class="top-bar">
+      <div class="top-left">
+        <button id="toggleMenuBtn" class="action-btn" type="button">☰ Menü</button>
+        <span id="currentChannelTitle">Kanal Seçiniz</span>
+      </div>
+      <div class="top-actions">
+        <a id="externalLink" class="action-btn" href="#" target="_blank" rel="noopener noreferrer">Yeni Sekmede Aç</a>
+      </div>
+    </div>
+    <iframe id="playerFrame" src="" allowfullscreen allow="autoplay; encrypted-media"></iframe>
+  </div>
+
+  <script>
+    const m3uData = `
+#EXTINF:-1 group-title="FİXBET WEB",Bein Sports 1
+https://fixbettv84.com/channel?id=zirve
+#EXTINF:-1 group-title="FİXBET WEB",Bein Sports 2
+https://fixbettv84.com/channel?id=b2
+#EXTINF:-1 group-title="FİXBET WEB",Bein Sports 3
+https://fixbettv84.com/channel?id=b3
+#EXTINF:-1 group-title="FİXBET WEB",Bein Sports 4
+https://fixbettv84.com/channel?id=b4
+#EXTINF:-1 group-title="FİXBET WEB",Bein Sports 5
+https://fixbettv84.com/channel?id=b5
+#EXTINF:-1 group-title="FİXBET WEB",Bein Sports Max 1
+https://fixbettv84.com/channel?id=bm1
+#EXTINF:-1 group-title="FİXBET WEB",Bein Sports Max 2
+https://fixbettv84.com/channel?id=bm2
+#EXTINF:-1 group-title="FİXBET WEB",S Sport
+https://fixbettv84.com/channel?id=ss
+#EXTINF:-1 group-title="FİXBET WEB",S Sport 2
+https://fixbettv84.com/channel?id=ss2
+#EXTINF:-1 group-title="FİXBET WEB",Tivibu Spor
+https://fixbettv84.com/channel?id=t0
+#EXTINF:-1 group-title="FİXBET WEB",Tivibu Spor 1
+https://fixbettv84.com/channel?id=t1
+#EXTINF:-1 group-title="FİXBET WEB",Tivibu Spor 2
+https://fixbettv84.com/channel?id=t2
+#EXTINF:-1 group-title="FİXBET WEB",Tivibu Spor 3
+https://fixbettv84.com/channel?id=t3
+#EXTINF:-1 group-title="FİXBET WEB",Tivibu Spor 4
+https://fixbettv84.com/channel?id=t4
+#EXTINF:-1 group-title="FİXBET WEB",Smart Spor
+https://fixbettv84.com/channel?id=smatrs
+#EXTINF:-1 group-title="FİXBET WEB",Smart Spor 2
+https://fixbettv84.com/channel?id=sms2
+#EXTINF:-1 group-title="FİXBET WEB",Trt Spor
+https://fixbettv84.com/channel?id=trtspor
+#EXTINF:-1 group-title="FİXBET WEB",Trt Spor Yıldız
+https://fixbettv84.com/channel?id=trtspor2
+#EXTINF:-1 group-title="FİXBET WEB",Trt 1
+https://fixbettv84.com/channel?id=trt1
+#EXTINF:-1 group-title="FİXBET WEB",Atv
+https://fixbettv84.com/channel?id=atv
+#EXTINF:-1 group-title="FİXBET WEB",Tv 8
+https://fixbettv84.com/channel?id=tv8
+#EXTINF:-1 group-title="FİXBET WEB",Tv 8,5
+https://fixbettv84.com/channel?id=tv85
+#EXTINF:-1 group-title="FİXBET WEB",Tabii Spor
+https://fixbettv84.com/channel?id=ex7
+#EXTINF:-1 group-title="FİXBET WEB",Tabii Spor 1
+https://fixbettv84.com/channel?id=ex1
+#EXTINF:-1 group-title="FİXBET WEB",Tabii Spor 2
+https://fixbettv84.com/channel?id=ex2
+#EXTINF:-1 group-title="FİXBET WEB",Tabii Spor 3
+https://fixbettv84.com/channel?id=ex3
+#EXTINF:-1 group-title="FİXBET WEB",Tabii Spor 4
+https://fixbettv84.com/channel?id=ex4
+#EXTINF:-1 group-title="FİXBET WEB",Tabii Spor 5
+https://fixbettv84.com/channel?id=ex5
+#EXTINF:-1 group-title="FİXBET WEB",Tabii Spor 6
+https://fixbettv84.com/channel?id=ex6
+#EXTINF:-1 group-title="FİXBET WEB",A Spor
+https://fixbettv84.com/channel?id=as
+#EXTINF:-1 group-title="FİXBET WEB",Euro Sport 1
+https://fixbettv84.com/channel?id=eu1
+#EXTINF:-1 group-title="FİXBET WEB",Euro Sport 2
+https://fixbettv84.com/channel?id=eu2
+
+#EXTINF:-1 group-title="Selçuk",beIN Sports 1 HD (OBS)
+https://main.uxsyplayer6859599e6c.click/index.php?id=selcukobs1
+#EXTINF:-1 group-title="Selçuk",beIN Sports 1 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=selcukbeinsports1
+#EXTINF:-1 group-title="Selçuk",beIN Sports 2 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=selcukbeinsports2
+#EXTINF:-1 group-title="Selçuk",beIN Sports 3 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=selcukbeinsports3
+#EXTINF:-1 group-title="Selçuk",beIN Sports 4 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=selcukbeinsports4
+#EXTINF:-1 group-title="Selçuk",beIN Sports 5 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=selcukbeinsports5
+#EXTINF:-1 group-title="Selçuk",beIN Sports Max 1 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=selcukbeinsportsmax1
+#EXTINF:-1 group-title="Selçuk",beIN Sports Max 2 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=selcukbeinsportsmax2
+#EXTINF:-1 group-title="Selçuk",S Sport 1 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=selcukssport
+#EXTINF:-1 group-title="Selçuk",S Sport 2 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=selcukssport2
+#EXTINF:-1 group-title="Selçuk",Smart Spor 1 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=selcuksmartspor
+#EXTINF:-1 group-title="Selçuk",Smart Spor 2 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=selcuksmartspor2
+#EXTINF:-1 group-title="Selçuk",Tivibu Spor 1 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=selcuktivibuspor1
+#EXTINF:-1 group-title="Selçuk",Tivibu Spor 2 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=selcuktivibuspor2
+#EXTINF:-1 group-title="Selçuk",Tivibu Spor 3 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=selcuktivibuspor3
+#EXTINF:-1 group-title="Selçuk",Tivibu Spor 4 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=selcuktivibuspor4
+#EXTINF:-1 group-title="Selçuk",S Sport Plus 1 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=sssplus1
+#EXTINF:-1 group-title="Selçuk",S Sport Plus 2 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=sssplus2
+#EXTINF:-1 group-title="Selçuk",S Sport Plus 3 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=sssplus3
+#EXTINF:-1 group-title="Selçuk",S Sport Plus 4 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=sssplus4
+#EXTINF:-1 group-title="Selçuk",S Sport Plus 5 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=sssplus5
+#EXTINF:-1 group-title="Selçuk",S Sport Plus 6 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=sssplus6
+#EXTINF:-1 group-title="Selçuk",S Sport Plus 7 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=sssplus7
+#EXTINF:-1 group-title="Selçuk",S Sport Plus 8 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=sssplus8
+#EXTINF:-1 group-title="Selçuk",S Sport Plus 9 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=sssplus9
+#EXTINF:-1 group-title="Selçuk",S Sport Plus 10 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=sssplus10
+#EXTINF:-1 group-title="Selçuk",Tabii Spor 1 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=selcuktabiispor1
+#EXTINF:-1 group-title="Selçuk",Tabii Spor 2 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=selcuktabiispor2
+#EXTINF:-1 group-title="Selçuk",Tabii Spor 3 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=selcuktabiispor3
+#EXTINF:-1 group-title="Selçuk",Tabii Spor 4 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=selcuktabiispor4
+#EXTINF:-1 group-title="Selçuk",Tabii Spor 5 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=selcuktabiispor5
+#EXTINF:-1 group-title="Selçuk",Tabii Spor 6 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=selcuktabiispor6
+#EXTINF:-1 group-title="Selçuk",Tabii Spor 7 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=selcuktabiispor7
+#EXTINF:-1 group-title="Selçuk",Tabii Spor 8 HD
+https://main.uxsyplayer6859599e6c.click/index.php?id=selcuktabiispor8
+
+#EXTINF:-1 group-title="sporrtsonline",HD11 TURKISH
+https://sporrtsonline.top/channels/hd/hd11.php
+#EXTINF:-1 group-title="sporrtsonline",HD1 ENGLISH
+https://sporrtsonline.top/channels/hd/hd1.php
+#EXTINF:-1 group-title="sporrtsonline",HD2 ENGLISH
+https://sporrtsonline.top/channels/hd/hd2.php
+#EXTINF:-1 group-title="sporrtsonline",HD3 GREEK
+https://sporrtsonline.top/channels/hd/hd3.php
+#EXTINF:-1 group-title="sporrtsonline",HD4 FRENCH
+https://sporrtsonline.top/channels/hd/hd4.php
+#EXTINF:-1 group-title="sporrtsonline",HD5 BULGARIAN
+https://sporrtsonline.top/channels/hd/hd5.php
+#EXTINF:-1 group-title="sporrtsonline",HD6 SPANISH
+https://sporrtsonline.top/channels/hd/hd6.php
+#EXTINF:-1 group-title="sporrtsonline",HD7 ITALIAN
+https://sporrtsonline.top/channels/hd/hd7.php
+#EXTINF:-1 group-title="sporrtsonline",HD8 ITALIAN
+https://sporrtsonline.top/channels/hd/hd8.php
+#EXTINF:-1 group-title="sporrtsonline",HD9 SERBIAN
+https://sporrtsonline.top/channels/hd/hd9.php
+#EXTINF:-1 group-title="sporrtsonline",HD10 SPANISH
+https://sporrtsonline.top/channels/hd/hd10.php
+#EXTINF:-1 group-title="sporrtsonline",SPORT TV1
+https://sporrtsonline.top/channels/pt/sporttv1.php
+#EXTINF:-1 group-title="sporrtsonline",SPORT TV2
+https://sporrtsonline.top/channels/pt/sporttv2.php
+#EXTINF:-1 group-title="sporrtsonline",SPORT TV3
+https://sporrtsonline.top/channels/pt/sporttv3.php
+#EXTINF:-1 group-title="sporrtsonline",SPORT TV4
+https://sporrtsonline.top/channels/pt/sporttv4.php
+#EXTINF:-1 group-title="sporrtsonline",SPORT TV5
+https://sporrtsonline.top/channels/pt/sporttv5.php
+#EXTINF:-1 group-title="sporrtsonline",BR1 BRAZILIAN
+https://sporrtsonline.top/channels/bra/br1.php
+#EXTINF:-1 group-title="sporrtsonline",BR2 BRAZILIAN
+https://sporrtsonline.top/channels/bra/br2.php
+#EXTINF:-1 group-title="sporrtsonline",BR3 BRAZILIAN
+https://sporrtsonline.top/channels/bra/br3.php
+#EXTINF:-1 group-title="sporrtsonline",BR4 BRAZILIAN
+https://sporrtsonline.top/channels/bra/br4.php
+#EXTINF:-1 group-title="sporrtsonline",BR5 BRAZILIAN
+https://sporrtsonline.top/channels/bra/br5.php
+#EXTINF:-1 group-title="sporrtsonline",BR6 BRAZILIAN
+https://sporrtsonline.top/channels/bra/br6.php
+#EXTINF:-1 group-title="sporrtsonline",ELEVEN 1
+https://sporrtsonline.top/channels/pt/eleven1.php
+#EXTINF:-1 group-title="sporrtsonline",ELEVEN 2
+https://sporrtsonline.top/channels/pt/eleven2.php
+#EXTINF:-1 group-title="sporrtsonline",ELEVEN 3
+https://sporrtsonline.top/channels/pt/eleven3.php
+
+#EXTINF:-1 group-title="TR SPOR",TABİİ SPOR
+https://www.tabii.com/en/watch/live/trt1?trackId=150002
+#EXTINF:-1 group-title="TR SPOR",TRT SPOR
+https://www.tabii.com/en/watch/live/trtspor?trackId=150022
+#EXTINF:-1 group-title="TR SPOR",TRT SPOR*
+https://www.tabii.com/tr/watch/live/trtsporyildiz?trackId=150028
+#EXTINF:-1 group-title="TR SPOR",HT SPOR
+https://amp.tvfrekanslar.com/cntr/ht-spor
+#EXTINF:-1 group-title="TR SPOR",A SPOR
+https://amp.tvfrekanslar.com/cntr/a-spor
+#EXTINF:-1 group-title="TR SPOR",TRT 1
+https://canlitv.ad/trt1canli-hd-izle
+
+#EXTINF:-1 group-title="ULUSAL",ATV
+https://www.atv.com.tr/canli-yayin
+#EXTINF:-1 group-title="ULUSAL",KANAL D
+https://www.kanald.com.tr/canli-yayin
+#EXTINF:-1 group-title="ULUSAL",SHOW TV
+https://www.showtv.com.tr/canli-yayin
+#EXTINF:-1 group-title="ULUSAL",NOW TV
+https://www.nowtv.com.tr/canli-yayin
+#EXTINF:-1 group-title="ULUSAL",STAR TV
+https://puhutv.com/star-tv-canli-yayin
+#EXTINF:-1 group-title="ULUSAL",TV 8
+https://www.tv8.com.tr/canli-yayin
+#EXTINF:-1 group-title="ULUSAL",TV 85
+https://www.tv8bucuk.com/tv8-5-canli-yayin
+#EXTINF:-1 group-title="ULUSAL",BEYAZ TV
+https://blog.canlitvizle.tv/beyaz-tv
+#EXTINF:-1 group-title="ULUSAL",A2
+https://www.atv.com.tr/a2tv/canli-yayin
+#EXTINF:-1 group-title="ULUSAL",TeVE 2
+https://www.teve2.com.tr/canli-yayin
+`;
+
+    function parseM3U(text) {
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const list = [];
+      let currentInfo = null;
+
+      for (const line of lines) {
+        if (line.startsWith("#EXTINF")) {
+          const groupMatch = line.match(/group-title="([^"]*)"/i);
+          const group = groupMatch ? groupMatch[1].trim() : "Genel";
+          const commaIndex = line.indexOf(",");
+          const name = commaIndex !== -1 ? line.slice(commaIndex + 1).trim() : "İsimsiz Kanal";
+          currentInfo = { name, group };
+        } else if (!line.startsWith("#") && currentInfo) {
+          list.push({ ...currentInfo, url: line });
+          currentInfo = null;
+        }
+      }
+      return list;
+    }
+
+    const channels = parseM3U(m3uData);
+    const listEl = document.getElementById("channelList");
+    const frameEl = document.getElementById("playerFrame");
+    const groupFilterEl = document.getElementById("groupFilter");
+    const searchInputEl = document.getElementById("searchInput");
+    const titleEl = document.getElementById("currentChannelTitle");
+    const externalLinkEl = document.getElementById("externalLink");
+    const toggleMenuBtn = document.getElementById("toggleMenuBtn");
+    let activeUrl = "";
+
+    const groups = [...new Set(channels.map(c => c.group))];
+    groups.forEach(group => {
+      const opt = document.createElement("option");
+      opt.value = group;
+      opt.textContent = group;
+      groupFilterEl.appendChild(opt);
+    });
+
+    function loadChannel(channel, autoHideMenu = true) {
+      activeUrl = channel.url;
+      frameEl.src = channel.url;
+      titleEl.textContent = `${channel.name} (${channel.group})`;
+      externalLinkEl.href = channel.url;
+      if (autoHideMenu) {
+        document.body.classList.add("menu-hidden");
+      }
+      renderList();
+    }
+
+    function renderList() {
+      const selectedGroup = groupFilterEl.value;
+      const query = searchInputEl.value.toLowerCase().trim();
+      listEl.innerHTML = "";
+
+      const filtered = channels.filter(ch => {
+        const matchesGroup = selectedGroup === "ALL" || ch.group === selectedGroup;
+        const matchesQuery = ch.name.toLowerCase().includes(query) || ch.group.toLowerCase().includes(query);
+        return matchesGroup && matchesQuery;
+      });
+
+      filtered.forEach(ch => {
+        const btn = document.createElement("button");
+        btn.className = "channel-btn" + (ch.url === activeUrl ? " active" : "");
+        btn.innerHTML = `${ch.name}<span class="channel-group">${ch.group}</span>`;
+        btn.onclick = () => loadChannel(ch, true);
+        listEl.appendChild(btn);
+      });
+    }
+
+    toggleMenuBtn.addEventListener("click", () => {
+      document.body.classList.toggle("menu-hidden");
+    });
+
+    groupFilterEl.addEventListener("change", renderList);
+    searchInputEl.addEventListener("input", renderList);
+
+    if (channels.length > 0) {
+      loadChannel(channels[0], false);
+    }
+  </script>
+</body>
+</html>
